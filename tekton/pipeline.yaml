@@ -33,15 +33,15 @@ spec:
     - name: build-image
       runAfter: [fetch-source]
       taskRef:
-        name: kaniko
+        name: buildah
       workspaces:
         - name: source
           workspace: shared-data
       params:
         - name: IMAGE
           value: "$(params.imageRegistryPath):$(tasks.fetch-source.results.commit)"
-        - name: CONTEXT
-          value: ./
+        - name: TLSVERIFY
+          value: "false" # Esto apaga el quilombo del SSL/HTTPS falso
 
     - name: deploy-via-gitops
       runAfter: [build-image]
