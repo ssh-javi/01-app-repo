@@ -1,0 +1,61 @@
+apiVersion: tekton.dev/v1beta1
+kind: Pipeline
+metadata:
+  name: gitops-ci-pipeline
+spec:
+  params:
+    - name: appRepoUrl
+      type: string
+    - name: appRevision
+      type: string
+      default: "main"
+    - name: gitOpsRepoUrl
+      type: string
+    - name: gitOpsPath
+      type: string
+    - name: imageRegistryPath
+      type: string
+  workspaces:
+    - name: shared-data
+  tasks:
+    - name: fetch-source
+      taskRef:
+        name: git-clone
+      workspaces:
+        - name: output
+          workspace: shared-data
+      params:
+        - name: url
+          value: $(params.appRepoUrl)
+        - name: revision
+          value: $(params.appRevision)
+
+    - name: build-image
+      runAfter: [fetch-source]
+      taskRef:
+        name: kaniko
+      workspaces:
+        - name: source
+          workspace: shared-data
+      params:
+        - name: IMAGE
+          value: "$(params.imageRegistryPath):$(tasks.fetch-source.results.commit)"
+        - name: CONTEXT
+          value: ./
+
+    - name: deploy-via-gitops
+      runAfter: [build-image]
+      taskRef:
+        name: gitops-update
+      workspaces:
+        - name: shared-workspace
+          workspace: shared-data
+      params:
+        - name: gitOpsRepoUrl
+          value: $(params.gitOpsRepoUrl)
+        - name: deploymentPath
+          value: $(params.gitOpsPath)
+        - name: imageName
+          value: $(params.imageRegistryPath)
+        - name: newTag
+          value: $(tasks.fetch-source.results.commit)

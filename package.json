@@ -1,0 +1,12 @@
+{
+  "name": "nodejs-gitops-app",
+  "version": "1.0.0",
+  "description": "App para el Dia 1 del Reto GitOps",
+  "main": "src/index.js",
+  "scripts": {
+    "start": "node src/index.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

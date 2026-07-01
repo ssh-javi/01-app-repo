@@ -1,0 +1,51 @@
+apiVersion: tekton.dev/v1beta1
+kind: Task
+metadata:
+  name: gitops-update
+spec:
+  description: Automatiza la actualización de tags en el repositorio GitOps usando Kustomize.
+  workspaces:
+    - name: shared-workspace
+  params:
+    - name: gitOpsRepoUrl
+      type: string
+    - name: deploymentPath
+      type: string
+    - name: imageName
+      type: string
+    - name: newTag
+      type: string
+    - name: gitUserEmail
+      type: string
+      default: "tekton-bot@devops.com"
+    - name: gitUserName
+      type: string
+      default: "Tekton GitOps Bot"
+  steps:
+    - name: update-and-push
+      image: alpine/git:v2.36.1
+      script: |
+        #!/bin/sh
+        set -e
+
+        echo "Instalando Kustomize..."
+        curl -s "https://raw.githubusercontent.com/kubernetes-sigs/kustomize/master/hack/install_kustomize.sh" | sh
+        mv kustomize /usr/local/bin/
+
+        git config --global user.email "$(params.gitUserEmail)"
+        git config --global user.name "$(params.gitUserName)"
+
+        echo "Clonando repositorio GitOps..."
+        git clone $(params.gitOpsRepoUrl) env-repo
+        cd env-repo/$(params.deploymentPath)
+
+        echo "Actualizando imagen $(params.imageName) a: $(params.newTag)"
+        kustomize edit set image $(params.imageName)=$(params.imageName):$(params.newTag)
+
+        git add kustomization.yaml
+        if git diff --staged --quiet; then
+          echo "Sin cambios detectados en GitOps."
+        else
+          git commit -m "chore(gitops): update $(params.imageName) to $(params.newTag) [skip ci]"
+          git push origin main
+        fi
